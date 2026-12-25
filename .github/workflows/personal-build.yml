@@ -1,0 +1,118 @@
+# Builds and tests the apps for personal use: the APKs and the unsigned iPhone app are kept as workflow artifacts.
+# Unlike release.yml it publishes no GitHub Release and needs no signing secrets (APKs get a throw-away debug key).
+name: Personal build
+on:
+  push:
+    branches: [build/personal]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: personal-build-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  TETHER_MAVEN_CENTRAL_MIRROR: https://maven-central.storage-download.googleapis.com/maven2/
+
+jobs:
+  android-apk:
+    name: Android APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Release builds
+        working-directory: android
+        run: ./gradlew --console=plain :app:assembleRelease :client:assembleRelease
+      - name: Name the APKs
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)-${GITHUB_SHA::7}
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/Tether-Host-$v.apk"
+          cp android/client/build/outputs/apk/release/client-release.apk "dist/Tether-Client-$v.apk"
+          (cd dist && sha256sum -- *.apk | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/
+          if-no-files-found: error
+
+  android-tests:
+    name: Android unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Unit tests
+        working-directory: android
+        run: >
+          ./gradlew --console=plain --continue
+          :core:testDebugUnitTest :helper:testDebugUnitTest :app:testDebugUnitTest :client:testDebugUnitTest
+      - name: Count the results
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as E
+          t = f = s = 0
+          for p in glob.glob('android/*/build/test-results/**/*.xml', recursive=True):
+              r = E.parse(p).getroot()
+              t += int(r.get('tests', 0)); s += int(r.get('skipped', 0))
+              f += int(r.get('failures', 0)) + int(r.get('errors', 0))
+          print(f'TEST TOTAL tests={t} failed={f} skipped={s}')
+          PY
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: android-test-reports
+          path: android/*/build/reports/
+
+  iphone-ipa:
+    name: iPhone app (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - name: Newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          echo "DEVELOPER_DIR=$x/Contents/Developer" >> "$GITHUB_ENV"
+      - name: XcodeGen
+        run: brew install xcodegen && cd ios && xcodegen generate --quiet
+      - name: Release build, unsigned
+        working-directory: ios
+        run: >
+          xcodebuild -project Tether.xcodeproj -scheme Tether -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build-release -skipMacroValidation
+          CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: Package the IPA
+        run: |
+          v=$(tr -d '[:space:]' < VERSION)-${GITHUB_SHA::7}
+          app=$(find ios/build-release/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          sdk=$(/usr/libexec/PlistBuddy -c 'Print DTPlatformVersion' "$app/Info.plist")
+          [ "${sdk%%.*}" -ge 26 ] || { echo "Built with the old iOS $sdk SDK"; exit 1; }
+          mkdir -p work/Payload dist
+          cp -R "$app" work/Payload/
+          (cd work && zip -qry "../dist/Tether-iPhone-$v-unsigned.ipa" Payload)
+          (cd dist && shasum -a 256 -- *.ipa | tee SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iphone
+          path: dist/
+          if-no-files-found: error
+
+  swift-tests:
+    name: Swift protocol tests
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift test
