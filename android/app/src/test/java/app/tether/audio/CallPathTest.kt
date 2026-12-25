@@ -224,6 +224,13 @@ class CallPathTest {
         assertTrue(PathWatch.slowText("telephony_tx", "18:Telephony", 14768.4, 16000).contains("about 14768 Hz instead of 16000 Hz"))
     }
 
+    @Test fun aSlowTrackTheUserChoseIsKept() {
+        // Redmi Note 13 Pro: telephony_tx at 15168 Hz, heard by the self-test; the switch away silenced the downlink.
+        assertTrue(PathWatch.slowInject(15168.0, 16000))
+        assertFalse(PathWatch.switchesWhenSlow(keepChosen = true))
+        assertTrue("Automatic still tries the next method", PathWatch.switchesWhenSlow(keepChosen = false))
+    }
+
     @Test fun aSwitchedInjectionIsWatchedAfresh() {
         val w = PathWatch(testLine = false)
         assertEquals(listOf(Event.UP_STUCK), List(6) { w.second(sec(played = 0)) }.filterNotNull())

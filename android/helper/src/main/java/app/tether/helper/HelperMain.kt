@@ -371,6 +371,7 @@ object HelperMain {
             val injOrder = UplinkRoutes.fixedOrAuto(cfg.optString("inject", "auto"), CallAudio.injectMethods)
             val injectMs = cfg.optInt("injectMs", 40)
             this.injectMs = injectMs
+            injectKeep = cfg.optBoolean("injectKeep", false)
             injectTried.clear(); injectOrder = emptyList(); injectWhy = ""; injectSwitched = null; startErrors = JSONArray()
             startId = cfg.opt("id") ?: JSONObject.NULL
             lastStart = JSONObject(cfg.toString())
@@ -589,6 +590,8 @@ object HelperMain {
             describe = CallAudio::describe, onlyIfNothingElse = setOf("policy_mix"))
 
         @Volatile private var injectMs = 40
+        /** The first inject method is the user's own choice: a slow track is said, not replaced (PathWatch.switchesWhenSlow). */
+        @Volatile private var injectKeep = false
 
         /**
          * The injection this call uses is not taken by the phone (its play position stands still while audio waits,
@@ -774,7 +777,8 @@ object HelperMain {
                         if (PathWatch.slowInject(hz, rate)) {
                             slowSaid = true
                             var text = PathWatch.slowText(inj.name, inj.routedTo(), hz, rate)
-                            if (switchInject(gen, "taken at about ${Math.round(hz)} Hz instead of $rate Hz")) text += "; trying the next inject method"
+                            if (!PathWatch.switchesWhenSlow(injectKeep)) text += "; kept: this method was chosen in Settings"
+                            else if (switchInject(gen, "taken at about ${Math.round(hz)} Hz instead of $rate Hz")) text += "; trying the next inject method"
                             ShellEnv.log("path: $text"); autoDiag("up-slow")
                             info(JSONObject().put("path", JSONObject().put("event", "up-slow").put("note", text)))
                         } else if (hz > 0) slowSaid = true

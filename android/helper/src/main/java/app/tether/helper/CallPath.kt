@@ -232,6 +232,14 @@ class PathWatch(private val testLine: Boolean, private val deadSeconds: Int = 15
          */
         fun slowInject(hz: Double, rate: Int): Boolean = hz > 0 && hz < rate * 0.95
 
+        /**
+         * Whether a slow track ([slowInject]) is replaced by the next method. Not a method the user chose themself
+         * (Settings › Uplink method, START `injectKeep`): a Redmi Note 13 Pro (MT6789, HyperOS 3) took `telephony_tx` at
+         * 15168 Hz on 2026-12-26 although the self-test had heard its tone in the uplink; the switch to `intercept` and
+         * its redirect mode then silenced the downlink for 14 s. A stuck track is still replaced.
+         */
+        fun switchesWhenSlow(keepChosen: Boolean) = !keepChosen
+
         fun slowText(inject: String?, routed: String?, hz: Double, rate: Int): String =
             "the uplink injection ($inject, routed $routed) is taken at about ${Math.round(hz)} Hz instead of $rate Hz: this phone " +
                 "is probably not sending it into the call, so the far end may not hear the iPhone. Send a problem report from the Android phone"
