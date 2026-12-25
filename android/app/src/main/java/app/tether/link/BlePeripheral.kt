@@ -41,6 +41,19 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             ctx.getSharedPreferences("debug", Context.MODE_PRIVATE).getLong(NO_L2CAP_AT, 0L), System.currentTimeMillis())
         const val NO_L2CAP_AT = "no_l2cap_at"
 
+        /**
+         * Debug only (`tools/dbg.sh ble`): what the app itself does to an LE connection, each switchable to find what a
+         * dropping link dies of. In memory only: a restart of the app brings the defaults back.
+         */
+        object LinkTest {
+            @Volatile var phy2m = true      // ask for the 2M PHY (off: 1M, longer range)
+            @Volatile var lengthen = true   // ask for the longer supervision timeout
+            @Volatile var tune = true       // ask for a faster connection during calls
+            @Volatile var hold = true       // hold the link with a GATT client of our own
+            @Volatile var rssi = false      // read the signal every second and log it when the link goes down
+            override fun toString() = "phy2m=$phy2m lengthen=$lengthen tune=$tune hold=$hold rssi=$rssi"
+        }
+
         /** This phone dropped a link over an unanswered request for the longer timeout: never asked again. */
         private const val PREF_NO_LENGTHEN = "ble_no_lengthen"
 
@@ -352,6 +365,12 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
                         runCatching { g.close() }
                     }
                 }
+
+                override fun onReadRemoteRssi(g: BluetoothGatt, rssi: Int, status: Int) {
+                    if (status != BluetoothGatt.GATT_SUCCESS) return
+                    val l = signal.getOrPut(address) { ArrayDeque() }
+                    synchronized(l) { l.addLast(rssi); while (l.size > 8) l.removeFirst() }
+                }
             }, BluetoothDevice.TRANSPORT_LE)
         }.onFailure { Log.w(TAG, "LE link not opened: ${it.message}") }
     }
@@ -359,6 +378,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
     /** A session with this central is up: hold the LE link (see above). */
     fun holdLe(address: String) {
         held.add(address)
+        if (!LinkTest.hold) return
         if (address in keeperUp) {
             request(address)
             return
@@ -368,6 +388,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             request(address)
             LinkLog.add("LE link held to ${LinkLog.short(address)}")
             lengthenSoon(address)   // the short timeout may have been set before the link was held
+            sampleSignal(address)
         }
     }
 
@@ -418,6 +439,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
      * unanswered (1.5 s at most), "balanced" not within 35 s of the last.
      */
     private fun request(address: String, due: Boolean = false) {
+        if (!LinkTest.tune) return
         val g = keepers[address]?.takeIf { address in keeperUp && address in held } ?: return
         val high = (wantedPriority[address] ?: BluetoothGatt.CONNECTION_PRIORITY_BALANCED) == BluetoothGatt.CONNECTION_PRIORITY_HIGH
         val now = android.os.SystemClock.elapsedRealtime()
@@ -435,6 +457,16 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
 
     fun untune(address: String) = tune(address, high = false)
 
+    /** The last signal readings of each held link, in dBm ([LinkTest.rssi]). */
+    private val signal = ConcurrentHashMap<String, ArrayDeque<Int>>()
+
+    private fun sampleSignal(address: String) {
+        if (!LinkTest.rssi) return
+        val g = keepers[address]?.takeIf { address in keeperUp && address in held } ?: return
+        runCatching { g.readRemoteRssi() }
+        pulseTimer.schedule({ sampleSignal(address) }, 1_000, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
     private val prefs get() = (ctx.applicationContext as? app.tether.TetherApp)?.prefs
     /** The supervision timeout of each LE connection, in ms, as last reported. */
     private val linkTimeoutMs = ConcurrentHashMap<String, Int>()
@@ -443,7 +475,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
 
     /** A held link with a short supervision timeout is asked for a longer one ([app.tether.core.LongerTimeout]). */
     private fun lengthenSoon(address: String) {
-        if (!app.tether.core.LongerTimeout.isShort(linkTimeoutMs[address])) return
+        if (!LinkTest.lengthen || !app.tether.core.LongerTimeout.isShort(linkTimeoutMs[address])) return
         pulseTimer.schedule({
             runCatching {
                 val g = keepers[address]?.takeIf { address in keeperUp && address in held } ?: return@runCatching
@@ -459,7 +491,8 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
 
     /** The LE connection went down: when our unanswered request caused it, this phone is not asked again. */
     private fun lengthenEnded(address: String) {
-        linkTimeoutMs.remove(address)
+        val timeout = linkTimeoutMs.remove(address)
+        signal.remove(address)?.let { l -> LinkLog.add("signal before the link went down: ${synchronized(l) { l.joinToString(" ") }} dBm, timeout $timeout ms, ${linkParams[address]}") }
         if (!lengthening.remove(address)) return
         val open = priorities.unansweredMs(address, android.os.SystemClock.elapsedRealtime())
         if (app.tether.core.LongerTimeout.causedDrop(open)) {
@@ -510,7 +543,8 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             if (newState == android.bluetooth.BluetoothProfile.STATE_CONNECTED) {
                 devices[device.address] = device
                 // 2M PHY roughly halves air time per packet (lower latency, more headroom for audio).
-                runCatching { server?.setPreferredPhy(device, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_OPTION_NO_PREFERRED) }
+                val phy = if (LinkTest.phy2m) BluetoothDevice.PHY_LE_2M_MASK else BluetoothDevice.PHY_LE_1M_MASK
+                runCatching { server?.setPreferredPhy(device, phy, phy, BluetoothDevice.PHY_OPTION_NO_PREFERRED) }
                 runCatching { server?.readPhy(device) }
             }
             if (newState == android.bluetooth.BluetoothProfile.STATE_DISCONNECTED) {

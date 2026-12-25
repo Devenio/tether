@@ -312,6 +312,16 @@ class DebugReceiver : BroadcastReceiver() {
             (live + ("unlinked: " + (LinkService.running?.peripheral?.wakeUnlinked() ?: "no peripheral"))).joinToString("; ")
         }
         "drop" -> app.hub.conns.filter { it.isUp }.let { l -> l.forEach { it.close("dropped by test") }; "dropped ${l.size}" }
+        // ble [phy2m|lengthen|tune|hold|rssi on|off]...: what the app does to the LE connection (BlePeripheral.LinkTest).
+        // Applies to the next connection (`drop` ends the session, the iPhone reconnects).
+        "ble" -> {
+            val t = BlePeripheral.Companion.LinkTest
+            fun flag(name: String, set: (Boolean) -> Unit) { when (intent.getStringExtra(name)) { "on" -> set(true); "off" -> set(false) } }
+            flag("phy2m") { t.phy2m = it }; flag("lengthen") { t.lengthen = it }; flag("tune") { t.tune = it }
+            flag("hold") { t.hold = it }; flag("rssi") { t.rssi = it }
+            LinkLog.add("link test: $t")
+            t.toString()
+        }
         // l2cap on|off|state: off = no L2CAP listener (clients link over GATT), to compare transports on one phone. Off
         // ends by itself after TestGuards.ONLY_MS (then the peripheral restarts with L2CAP), like `only`.
         "l2cap" -> when (val on = intent.getStringExtra("on")) {
