@@ -41,6 +41,9 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             ctx.getSharedPreferences("debug", Context.MODE_PRIVATE).getLong(NO_L2CAP_AT, 0L), System.currentTimeMillis())
         const val NO_L2CAP_AT = "no_l2cap_at"
 
+        /** This phone dropped a link over an unanswered request for the longer timeout: never asked again. */
+        private const val PREF_NO_LENGTHEN = "ble_no_lengthen"
+
         const val TAG = "Tether"
         val SERVICE: UUID = UUID.fromString("5ABF5C3C-2BF1-4B1C-9E8E-5D153F835BD5")
         val PSM_CHAR: UUID = UUID.fromString("6C0D1EB1-67F4-4181-9752-9CC90D6EFF88")
@@ -364,6 +367,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
         openLe(address) { _ ->
             request(address)
             LinkLog.add("LE link held to ${LinkLog.short(address)}")
+            lengthenSoon(address)   // the short timeout may have been set before the link was held
         }
     }
 
@@ -431,6 +435,39 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
 
     fun untune(address: String) = tune(address, high = false)
 
+    private val prefs get() = (ctx.applicationContext as? app.tether.TetherApp)?.prefs
+    /** The supervision timeout of each LE connection, in ms, as last reported. */
+    private val linkTimeoutMs = ConcurrentHashMap<String, Int>()
+    /** Connections whose longer timeout was asked for, until answered or down. */
+    private val lengthening = ConcurrentHashMap.newKeySet<String>()
+
+    /** A held link with a short supervision timeout is asked for a longer one ([app.tether.core.LongerTimeout]). */
+    private fun lengthenSoon(address: String) {
+        if (!app.tether.core.LongerTimeout.isShort(linkTimeoutMs[address])) return
+        pulseTimer.schedule({
+            runCatching {
+                val g = keepers[address]?.takeIf { address in keeperUp && address in held } ?: return@runCatching
+                if (!app.tether.core.LongerTimeout.isShort(linkTimeoutMs[address])) return@runCatching
+                if (prefs?.getBoolean(PREF_NO_LENGTHEN, false) == true) return@runCatching
+                if (!priorities.lengthen(address, android.os.SystemClock.elapsedRealtime()).send) return@runCatching
+                lengthening.add(address)
+                val ok = g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED)
+                LinkLog.add("longer link timeout asked for (now ${linkTimeoutMs[address]} ms)${if (ok) "" else ": refused by Android"}")
+            }
+        }, app.tether.core.LongerTimeout.SETTLE_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    /** The LE connection went down: when our unanswered request caused it, this phone is not asked again. */
+    private fun lengthenEnded(address: String) {
+        linkTimeoutMs.remove(address)
+        if (!lengthening.remove(address)) return
+        val open = priorities.unansweredMs(address, android.os.SystemClock.elapsedRealtime())
+        if (app.tether.core.LongerTimeout.causedDrop(open)) {
+            prefs?.edit()?.putBoolean(PREF_NO_LENGTHEN, true)?.apply()
+            LinkLog.add("the link dropped ${open / 1000} s after the unanswered request for a longer timeout: not asked again")
+        }
+    }
+
     private val txSubscribers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** Centrals with an LE link right now (from the ACL broadcasts); a GATT pipe without one runs over classic. */
@@ -445,7 +482,7 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
      */
     fun onAcl(address: String?, le: Boolean, up: Boolean) {
         address ?: return
-        if (le) { if (up) leLinks.add(address) else { leLinks.remove(address); priorities.connectionDown(address) } }
+        if (le) { if (up) leLinks.add(address) else { leLinks.remove(address); lengthenEnded(address); priorities.connectionDown(address) } }
         val onLe = pipeOnLe[address] ?: return
         if (LinkPolicy.gattPipeEnds(onLe, le, up)) {
             Log.i(TAG, "gatt pipe for $address ends: ${if (le) "LE" else "classic"} link ${if (up) "up" else "down"}")
@@ -495,6 +532,10 @@ class BlePeripheral(private val ctx: Context, private val onTransport: (Transpor
             linkParams[device.address] = "interval %.2f ms, latency %d, timeout %d ms".format(interval * 1.25, latency, timeout * 10)
             if (priorities.answered(device.address)) pulseTimer.execute { request(device.address, due = true) }   // a request waited for this answer
             Log.i(TAG, "link ${device.address}: ${linkParams[device.address]}")
+            if (status != 0) return
+            linkTimeoutMs[device.address] = timeout * 10
+            if (lengthening.remove(device.address)) LinkLog.add("link timeout after the request: ${timeout * 10} ms")
+            lengthenSoon(device.address)
         }
 
         override fun onPhyUpdate(device: BluetoothDevice, txPhy: Int, rxPhy: Int, status: Int) = phy(device, txPhy, rxPhy, status)

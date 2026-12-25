@@ -226,4 +226,36 @@ class LinkPolicyTest {
         assertFalse(p.due(nowMs = 40_000).send)
         assertTrue(p.want(high = true, nowMs = 41_000).send)
     }
+
+    @Test fun aShortTimeoutIsLengthenedOnceAndNeverDuringACall() {
+        val p = PriorityPacer(minGapMs = 35_000, settleMs = 1_500)
+        assertFalse(p.want(high = false, nowMs = 0).send)   // the session came up
+        assertTrue("the first request may be this one", p.lengthen(nowMs = 4_500).send)
+        assertFalse("not while it is unanswered", p.lengthen(nowMs = 5_000).send)
+        p.answered()
+        assertFalse("not again soon after the answer", p.lengthen(nowMs = 6_000).send)
+        assertTrue("the iPhone shortened it again later", p.lengthen(nowMs = 39_500).send)
+        p.answered()
+        assertTrue("a ring right after is not held back", p.want(high = true, nowMs = 39_700).send)
+        p.answered()
+        assertFalse("never during a call", p.lengthen(nowMs = 90_000).send)
+        assertFalse("nor before the call's own slow-down went out", p.want(high = false, nowMs = 60_000).send || p.lengthen(nowMs = 60_000).send)
+    }
+
+    @Test fun aRingWaitsOnlyForTheAnswerToTheLongerTimeout() {
+        val p = PriorityPacer(minGapMs = 35_000, settleMs = 1_500)
+        assertTrue(p.lengthen(nowMs = 0).send)
+        assertEquals(1_400, p.want(high = true, nowMs = 100).retryInMs)
+        assertTrue(p.answered())
+        assertTrue(p.due(nowMs = 130).send)
+    }
+
+    @Test fun onlyShortTimeoutsAreLengthenedAndOnlyTheProcedureTimeoutIsBlamed() {
+        assertTrue(LongerTimeout.isShort(720))
+        assertFalse(LongerTimeout.isShort(5_000))
+        assertFalse(LongerTimeout.isShort(null))
+        assertFalse("answered", LongerTimeout.causedDrop(-1))
+        assertFalse("the short timeout struck first", LongerTimeout.causedDrop(700))
+        assertTrue("the link layer's 40 s", LongerTimeout.causedDrop(40_000))
+    }
 }

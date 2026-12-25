@@ -128,6 +128,17 @@ class PriorityPacer(private val minGapMs: Long = 35_000, private val settleMs: L
     /** Unanswered for this long at [nowMs] (-1: answered, or nothing sent). */
     @Synchronized fun unansweredMs(nowMs: Long): Long = if (unansweredSince < 0) -1 else nowMs - unansweredSince
 
+    /**
+     * One "balanced" only for its longer supervision timeout ([LongerTimeout]): the exception to "never the first
+     * request". Not during a call ("high" brings a long timeout itself), not while a request is open, and again on the
+     * same connection only [minGapMs] after the last one (the central may shorten the timeout again).
+     */
+    @Synchronized fun lengthen(nowMs: Long): Step {
+        if (wanted == true || lastSent == true || unansweredSince >= 0) return Step(send = false)
+        if (lastSent != null && nowMs - lastAt < minGapMs) return Step(send = false)
+        return sent(false, nowMs)
+    }
+
     private fun sent(high: Boolean, nowMs: Long): Step {
         val open = if (unansweredSince < 0) -1 else nowMs - unansweredSince
         lastSent = high; lastAt = nowMs; unansweredSince = nowMs; heldForAnswer = false
@@ -148,9 +159,33 @@ class LinkPriorities(private val minGapMs: Long = 35_000) {
     @Synchronized private fun pacer(address: String) = pacers.getOrPut(address) { PriorityPacer(minGapMs) }
     @Synchronized fun want(address: String, high: Boolean, nowMs: Long) = pacer(address).want(high, nowMs)
     @Synchronized fun due(address: String, nowMs: Long) = pacer(address).due(nowMs)
+    @Synchronized fun lengthen(address: String, nowMs: Long) = pacer(address).lengthen(nowMs)
     @Synchronized fun answered(address: String): Boolean = pacers[address]?.answered() ?: false
     @Synchronized fun unansweredMs(address: String, nowMs: Long): Long = pacers[address]?.unansweredMs(nowMs) ?: -1
     /** The LE connection to [address] is gone: the next one starts with nothing asked. */
     @Synchronized fun connectionDown(address: String) { pacers.remove(address) }
     @Synchronized fun forget() { pacers.clear() }
+}
+
+/**
+ * The supervision timeout of an LE connection: how long either side hears nothing before it gives the link up. An iPhone
+ * sets its own parameters a few seconds after connecting, with 0.72 s; a short radio gap then ends the session. Seen on a
+ * Redmi Note 13 Pro (MT6789, HyperOS 3) with iOS 27.2.1 on 2026-12-25: a drop every 5-26 s, 19 of 28 with
+ * CONNECTION_TIMEOUT. Android's "balanced" asks for 5 s. The idea is REGISTER's (github.com/cy33r/REGISTER), which asks
+ * 20 s after the session came up; here the links rarely lived that long, so the short timeout itself is the trigger.
+ */
+object LongerTimeout {
+    /** A timeout below this is worth lengthening. */
+    const val SHORT_MS = 2_000
+    /** Asked this long after the short timeout was seen: the central's own procedures are over by then. */
+    const val SETTLE_MS = 1_500L
+
+    fun isShort(timeoutMs: Int?) = timeoutMs != null && timeoutMs in 1 until SHORT_MS
+
+    /**
+     * The connection went down [unansweredMs] after the request with no answer to it (-1: answered). Only a drop at the
+     * link layer's 40 s procedure timeout was caused by the request: this phone is then never asked again. An earlier
+     * one is the short timeout striking before the answer.
+     */
+    fun causedDrop(unansweredMs: Long) = unansweredMs in 38_000L..45_000L
 }
