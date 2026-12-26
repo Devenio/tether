@@ -20,7 +20,7 @@ extension AppModel {
             (true, "Hey, are you still coming tonight?", 190), (false, "Yes! Leaving work around six.", 188),
             (false, "Want me to bring anything?", 187), (true, "Just yourself 😄", 60), (true, "We booked the table for 7:30", 59),
             (false, "Perfect, see you there", 2)]
-        if args.contains("-TetherDemoReactions") {   // reaction texts as an iPhone and Tether send them
+        if args.contains("-TetherDemoReactions") {   // reaction texts as an iPhone and Simpol send them
             chat += [(true, "Loved “Perfect, see you there”", 1), (false, "Reacted 🎉 to “Just yourself 😄”", 1)]
         }
         for (i, p) in people.enumerated() {

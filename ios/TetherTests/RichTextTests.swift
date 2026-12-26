@@ -1,7 +1,7 @@
 import SwiftUI
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Message bubbles (Views/RichText.swift): what in a text becomes tappable and what a tap does. A one-time code is
 /// copied, never dialled; a phone number asks before calling (our own scheme, not tel:); sender formatting shows; a

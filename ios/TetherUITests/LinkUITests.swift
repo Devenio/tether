@@ -182,7 +182,7 @@ final class LinkUITests: TetherUITestCase {
         openTab("Link")
         wait(text("Searching…"))
         wait(text("Searching for Android phone…"))
-        wait(text("Open Tether on the Android phone and check that Bluetooth is enabled on both devices."))
+        wait(text("Open Simpol on the Android phone and check that Bluetooth is enabled on both devices."))
         XCTAssertFalse(text("Out of reach").exists)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Pairing search - English"
@@ -195,7 +195,7 @@ final class LinkUITests: TetherUITestCase {
         openTab("اتصال")
         wait(text("در حال جست‌وجو…"))
         wait(text("در حال جست‌وجوی گوشی اندرویدی…"))
-        wait(text("تتر را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است."))
+        wait(text("سیم‌پل را روی گوشی اندرویدی باز کنید و مطمئن شوید بلوتوث هر دو دستگاه روشن است."))
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Pairing search - Persian"
         screenshot.lifetime = .keepAlways
@@ -207,7 +207,7 @@ final class LinkUITests: TetherUITestCase {
         // Not paired: the app starts on the Link tab with the setup steps.
         wait(text("Connect your Android phone"), "no setup guide on first launch")
         wait(element("link.scan"))
-        scrollTo(text("Set up Tether on Android"))
+        scrollTo(text("Set up Simpol on Android"))
         scrollTo(text("Show the pairing code"))
         scrollTo(text("Scan with this device"))
         XCTAssertFalse(element("link.unpair").exists, "Unpair shows while not paired")

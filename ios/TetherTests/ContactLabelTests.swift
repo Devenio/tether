@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// The contact editor keeps a number's custom kind ("Satellite") from the Android phone instead of turning it into "Other".
 final class ContactLabelTests: XCTestCase {

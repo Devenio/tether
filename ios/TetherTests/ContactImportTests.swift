@@ -1,7 +1,7 @@
 import Contacts
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Contacts › Import from iPhone: which contacts go to the Android phone, and how they are sent.
 @MainActor

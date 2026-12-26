@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// What the iPhone shows after each message the Android phone sends (protocol §5), fed through `received`.
 @MainActor
@@ -416,7 +416,7 @@ final class AppModelReceivedTests: XCTestCase {
         XCTAssertNil(n.err)
     }
 
-    /// An error net.state that still carries Share VPN (Tether's own proxy) updates only that and the error.
+    /// An error net.state that still carries Share VPN (Simpol's own proxy) updates only that and the error.
     func testNetStateErrorKeepsSwitchesButTakesShare() {
         feed(m, wire(MsgType.netState, NetState(data: true, hotspot: true, bt: false, share: false)))
         feed(m, wireJSON(MsgType.netState, #"{"err":"helper not running","share":true,"proxy":{"port":8099,"addrs":[]}}"#))

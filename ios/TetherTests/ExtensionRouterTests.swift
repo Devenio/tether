@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// The iPhone app's hook for extensions (protocol §7): `received` hands only extension types and errors answering an
 /// extension's request to the registry, after every core type; the status carries the phone's caps, the sync ours.

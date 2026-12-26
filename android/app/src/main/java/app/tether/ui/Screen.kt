@@ -411,7 +411,7 @@ abstract class Screen : Activity() {
 
     companion object {
         private const val ROW = "row"
-        const val REPO = "https://github.com/amirwmr/tether"
+        const val REPO = "https://github.com/Devenio/tether"
         const val NEW_ISSUE = "$REPO/issues/new/choose"
         const val SETUP_GUIDE = "$REPO/blob/main/docs/INSTALL.md"
     }

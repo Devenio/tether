@@ -1,5 +1,5 @@
 import XCTest
-@testable import Tether
+@testable import Simpol
 
 final class LinkJournalTests: XCTestCase {
     /// The log keeps only the newest lines (file and memory), newest first in the view.

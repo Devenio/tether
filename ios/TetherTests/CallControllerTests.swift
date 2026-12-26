@@ -2,7 +2,7 @@ import AVFoundation
 import CallKit
 import XCTest
 @_spi(TetherApp) import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// CallKit's provider callbacks (#15): they arrive on the main queue in CallKit's order and must take effect right
 /// there. Wrapped in a Task each, a didDeactivate could run before the didActivate that came first.

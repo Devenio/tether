@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Link › SIM for texts and the conversation's own SIM: which SIM a text takes.
 final class TextSimTests: XCTestCase {

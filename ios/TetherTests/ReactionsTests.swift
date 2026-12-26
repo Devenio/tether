@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Reaction texts (Apple's wording) read as reactions, and the ones the iPhone sends.
 final class ReactionsTests: XCTestCase {

@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 final class SnapshotStoreTests: XCTestCase {
     /// A snapshot written by today's released app must decode in every later build (the owner's synced data).

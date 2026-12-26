@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// The conversation keeps its end in view when its last text changes, not only when the count does: a sent text's
 /// placeholder replaced by the Android phone's row keeps the count, and the "Sending…" / "Sent" line under it changes.

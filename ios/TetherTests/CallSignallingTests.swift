@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Calls over the link (protocol §5): call.state / call.list / call.dialed / audio.start / audio.stop as the Android
 /// phone sends them, fed through `AppModel.received`, and the call.* messages the iPhone sends from CallKit's actions

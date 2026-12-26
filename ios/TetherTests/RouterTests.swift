@@ -2,7 +2,7 @@ import CryptoKit
 import Intents
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 @MainActor
 final class RouterTests: XCTestCase {

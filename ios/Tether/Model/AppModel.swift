@@ -952,7 +952,7 @@ final class AppModel {
                 let st = try Control.body(NetState.self, from: payload)
                 // An error reply carries no switch values: keep the last known ones.
                 if st.data == nil, var old = net {
-                    // Sharing state comes from Tether itself even when the helper did not answer.
+                    // Sharing state comes from Simpol itself even when the helper did not answer.
                     old.err = st.err
                     if let s = st.share { old.share = s; old.proxy = st.proxy }
                     net = old

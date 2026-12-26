@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// What the iPhone sends to the Android phone (protocol §5, C→P): each body exactly as PROTOCOL.md gives it, sent only
 /// while linked where the app says so, and the answers (`re`) matched to the request.

@@ -1,7 +1,7 @@
 import Foundation
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// A message as the Android phone puts it on the wire ({"t":…,"b":…}), parsed back into header + payload.
 func wire<B: Encodable>(_ type: String, _ body: B, re: Int? = nil) -> (MessageHeader, Data) {

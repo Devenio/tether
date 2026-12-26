@@ -1,5 +1,5 @@
 import XCTest
-@testable import Tether
+@testable import Simpol
 
 /// The problem report the Link tab builds: the sections in order, no device names, no addresses.
 @MainActor
@@ -11,7 +11,7 @@ final class ProblemReportBuilderTests: XCTestCase {
         let (text, _) = await ProblemReportBuilder.text(model: AppModel.shared)
         let titles = text.split(separator: "\n").filter { $0.hasPrefix("## ") }.map(String.init)
         XCTAssertEqual(titles, ["## Device", "## Setup", "## Link", "## Calls and audio", "## Android phone (from its last status)", "## Link log", "## App events"])
-        XCTAssertTrue(text.hasPrefix("=== Tether problem report ===\nApp: Cellular "))
+        XCTAssertTrue(text.hasPrefix("=== Simpol problem report ===\nApp: Simpol "))
         XCTAssertTrue(text.contains("· iPhone app\nCreated: "))
         XCTAssertTrue(text.contains("model: "))
         XCTAssertTrue(text.contains("background modes: ok"))

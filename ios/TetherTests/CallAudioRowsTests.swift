@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Link tab › Call audio: the Android phone's microphone switch and the uplink check (issue #2).
 @MainActor

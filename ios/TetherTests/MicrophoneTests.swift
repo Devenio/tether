@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// This iPhone's microphone (#14): asked for before the first call, checked when a call starts, and a refused or
 /// silent microphone is never shown as a voice that reaches the other side.

@@ -1,6 +1,6 @@
 import XCTest
 @_spi(TetherApp) import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// The Android phone's contacts copied into this iPhone's Contacts: what is added, updated and removed, and that the
 /// owner's own iPhone contacts are never duplicated (or touched: only copies the mirror made are in `entries`).

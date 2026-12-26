@@ -1,6 +1,6 @@
 import XCTest
 import TetherCore
-@testable import Tether
+@testable import Simpol
 
 /// Link › SIM for calls (#81): which SIM a call takes when its screen has none of its own.
 @MainActor
